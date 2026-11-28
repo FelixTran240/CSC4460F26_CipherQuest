@@ -1,0 +1,5 @@
+import Link from "next/link";
+
+export default function AboutPage() {
+  return <main className="inner-page"><header className="inner-header"><Link className="brand" href="/"><span className="brand-mark">CQ</span><span>CipherQuest</span></Link><Link className="text-link" href="/">Back home <span aria-hidden="true">&#8592;</span></Link></header><div className="inner-content narrow"><p className="section-kicker">The idea behind CipherQuest</p><h1>Learn brave.<br /><em>Stay curious.</em></h1><p className="inner-lede">CipherQuest is a K-12 capture-the-flag learning platform built to make cybersecurity feel approachable, practical, and fun.</p><div className="about-grid"><div><span className="card-number">01</span><h2>Practice, not memorization.</h2><p>Students learn by solving approachable mysteries, getting immediate feedback, and understanding why an answer works.</p></div><div><span className="card-number">02</span><h2>Designed to grow.</h2><p>Learning paths move from digital safety to programming and security concepts without assuming prior experience.</p></div></div></div></main>;
+}
