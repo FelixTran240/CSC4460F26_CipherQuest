@@ -498,8 +498,8 @@ application queries use `DATABASE_URL`. For active schema development, use
 `npx prisma migrate dev --name describe-your-change`, then run
 `npm run db:generate` if needed.
 
-The Prisma client includes its native and Vercel Linux query engines. Next.js
-output tracing is configured to include these generated engine files in server
+The Prisma client uses Prisma's PostgreSQL driver adapter and JavaScript query
+engine, avoiding native query-engine packaging requirements in serverless
 deployments.
 
 To inspect the local database in Prisma Studio:
