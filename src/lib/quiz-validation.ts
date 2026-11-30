@@ -1,12 +1,5 @@
 import { challengeData } from "./challenge-data";
 
-export type QuizAttemptInput = {
-  slug: unknown;
-  score: unknown;
-  maxScore: unknown;
-  answers: unknown;
-};
-
 export type ValidQuizAttempt = {
   challenge: (typeof challengeData)[number];
   score: number;
@@ -14,14 +7,24 @@ export type ValidQuizAttempt = {
   answers: number[];
 };
 
-export function validateQuizAttempt(body: QuizAttemptInput): ValidQuizAttempt | null {
-  const challenge = typeof body.slug === "string" ? challengeData.find((item) => item.slug === body.slug) : undefined;
-  const score = typeof body.score === "number" && Number.isFinite(body.score) ? Math.round(body.score) : -1;
-  const maxScore = typeof body.maxScore === "number" && Number.isFinite(body.maxScore) ? Math.round(body.maxScore) : -1;
-  const answers = Array.isArray(body.answers) && body.answers.every((answer): answer is number => Number.isInteger(answer)) ? body.answers : null;
+const answerKeys: Record<string, readonly number[]> = {
+  "password-pantry": [1, 1, 2, 1, 2, 0, 1, 1],
+  "helpful-stranger": [1, 1, 1, 0, 0, 2, 0, 1],
+  "second-lock": [0, 1, 2, 1, 0, 0, 1, 1],
+  "packet-path": [0, 1, 0, 1, 1, 2],
+  "hash-hunt": [1, 0, 0, 0, 1],
+};
 
-  if (!challenge || score < 0 || maxScore < 1 || score > maxScore || !answers) return null;
-  return { challenge, score, maxScore, answers };
+export function validateQuizAttempt(body: unknown): ValidQuizAttempt | null {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
+  const { slug, answers } = body as { slug?: unknown; answers?: unknown };
+  const challenge = typeof slug === "string" ? challengeData.find((item) => item.slug === slug) : undefined;
+  const answerKey = typeof slug === "string" ? answerKeys[slug] : undefined;
+  if (!challenge || !answerKey || !Array.isArray(answers) || answers.length !== answerKey.length) return null;
+  if (!answers.every((answer): answer is number => Number.isInteger(answer) && answer >= 0 && answer <= 2)) return null;
+
+  const score = answers.reduce((total, answer, index) => total + (answer === answerKey[index] ? 1 : 0), 0);
+  return { challenge, score, maxScore: answerKey.length, answers };
 }
 
 export function quizPassThreshold(slug: string): number {

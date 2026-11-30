@@ -1,4 +1,5 @@
 import Link from "next/link";
+import HomeNavigation from "./home-navigation";
 
 const pathways = [
   { level: "Start safe", color: "mint", icon: "01", text: "Build strong passwords and learn how to keep private information safe.", href: "/courses/passwords" },
@@ -16,18 +17,7 @@ export default function Home() {
   return (
     <main>
       <section className="hero-shell">
-        <nav className="site-nav" aria-label="Main navigation">
-          <Link className="brand" href="/">
-            <span className="brand-mark">CQ</span>
-            <span>CipherQuest</span>
-          </Link>
-          <div className="nav-links">
-            <Link href="/courses">Learning path</Link>
-            <Link href="/progress">My progress</Link>
-            <Link href="/about">About</Link>
-          </div>
-          <Link className="nav-cta" href="/login">Sign in <span aria-hidden="true">-&gt;</span></Link>
-        </nav>
+        <HomeNavigation />
 
         <div className="hero-content">
           <div className="hero-copy">

@@ -2,6 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import CourseworkGate from "@/app/courses/_components/coursework-gate";
+
+export default function MultiFactorAuthenticationQuiz() {
+  return <CourseworkGate courseSlug="multi-factor-authentication" activityName="the quiz"><MultiFactorAuthenticationQuizContent /></CourseworkGate>;
+}
 
 type QuizQuestion = {
   category: string;
@@ -24,7 +29,7 @@ const questions: readonly QuizQuestion[] = [
 
 const passingScore = 6;
 
-export default function MultiFactorAuthenticationQuiz() {
+function MultiFactorAuthenticationQuizContent() {
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<number[]>([]);
   const [submitted, setSubmitted] = useState(false);
@@ -46,6 +51,7 @@ export default function MultiFactorAuthenticationQuiz() {
     } catch {
       setSaveStatus("error");
     }
+
   }
 
   function moveNext() {

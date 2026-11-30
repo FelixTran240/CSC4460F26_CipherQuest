@@ -19,12 +19,17 @@ Advisor: Dr. Paris Kalathas
 
 CSC4460 Senior Project  
 Proposal date: August 27, 2026  
-Report status: Living draft, updated October 29, 2026
+Report status: Living draft, updated November 29, 2026
 
 > **Draft status.** This report describes the current CipherQuest prototype.
 > Sections that depend on additional implementation, research, testing, or
 > ethics review are labeled as planned or pending. They are intentionally
 > structured so that evidence can be added without rewriting the report.
+> The session-aware home navigation, About page refresh, Grade 6 Network
+> Journeys module, sequential lesson progress, and challenge activities
+> described here are local working-tree changes and have not yet been pushed
+> to GitHub or included in the live deployment. The new database migration
+> must be applied before deploying these changes.
 
 ## Table of Contents
 
@@ -67,18 +72,29 @@ The current prototype demonstrates:
 
 - A home page that introduces the project and its learning pathways.
 - A K-12 course map from kindergarten through grade 12.
-- Implemented lesson content for passwords, social engineering, and an
-  introductory encryption and hashing module.
+- Five implemented learning modules: passwords, social engineering,
+  multi-factor authentication, networks, and introductory encryption/hashing.
+- An About page describing the project, linking to current modules, and
+  providing a link to the source repository.
+- Session-aware home navigation that shows progress and sign-out controls to
+  signed-in students.
 - Interactive quizzes with answer explanations.
 - A challenge board with categories, grade bands, difficulty levels, and point
-  values.
+  values, leading to safe, scenario-based activities with hints and feedback.
 - Student registration, login, logout, and persistent challenge progress.
-- A progress page that summarizes completed challenges and course completion.
+- Sequential slide completion: students mark each lesson page read before
+  unlocking the next; quizzes and challenge activities unlock after all pages.
+- Persistent lesson-page and challenge-attempt history for signed-in students;
+  guest progress is kept only in the current browser-tab session.
+- Quiz-attempt persistence for all five modules, with scores calculated from
+  server-owned answer keys and a progress page showing page-level completion.
+- A production deployment using Vercel and Supabase PostgreSQL.
 
 The prototype does not yet represent the complete planned platform. Explicit
-flag submission, complete K-12 curriculum coverage, saved quiz attempts,
+free-form flag submission, complete K-12 curriculum coverage,
 teacher/classroom features, formal user testing, and final evaluation remain
-future work.
+future work. The new slide-progress and challenge-attempt schema changes are
+not yet applied to the hosted database.
 
 ## Related Work
 
@@ -106,9 +122,10 @@ Capture-the-flag activities can make cybersecurity concepts more active by
 asking learners to investigate a problem and produce an answer rather than
 only reading an explanation. CipherQuest adopts the motivational structure of
 a CTF while narrowing the activities to safe, defensive, educational
-scenarios. The current lessons use decisions and quizzes; the planned
-challenge workflow will add instructions, hints, an answer or flag field,
-validation, and an explanation after submission.
+scenarios. The current challenge activities provide a scenario,
+multiple-choice answer submission, an optional hint, server-side validation,
+and an explanation after submission. The prototype does not yet support
+free-form CTF flags or technical lab targets.
 
 Unlike a platform intended for professional penetration testing, CipherQuest
 will not require students to attack real systems or interact with real
@@ -175,21 +192,31 @@ indicators, consistent navigation, and short instructional text. The visual
 language is intended to feel friendly and approachable while still treating
 cybersecurity as a serious subject.
 
-### Planned challenge flow
+### Current challenge flow
 
-The final challenge workflow will be:
+The current scenario-based challenge workflow is:
 
 1. The student selects a challenge from the quest board.
 2. The challenge page explains the learning objective and scenario.
 3. The student investigates the provided information or completes the
    educational activity.
-4. The student submits an answer or flag.
+4. The student submits a multiple-choice answer.
 5. The system validates the submission and displays immediate feedback.
 6. The system records completion and score for a signed-in student.
 7. The student can review the result from the progress page.
 
-The current prototype completes the lesson, quiz, and progress portions of this
-flow. Explicit flag validation is planned.
+The current prototype implements this flow for the five course topics. Explicit
+free-form flag validation remains planned.
+
+### Sequential lesson flow
+
+Each implemented lesson is divided into ordered pages. The student marks the
+current page as read to unlock the next page. The quiz and scenario challenge
+remain locked until all pages in that course are complete. Signed-in students
+save page completion in PostgreSQL; guests keep progress in `sessionStorage`,
+which is cleared when the tab session ends. The course catalog and all course
+pages remain open; the locks apply within a lesson and to its practice
+activities.
 
 ### Functional requirements
 
@@ -197,11 +224,11 @@ flow. Explicit flag validation is planned.
 | --- | --- |
 | Introduce the project | Home and About pages explain the purpose and learning model |
 | Organize learning by age | Grade-level course map from kindergarten through grade 12 |
-| Teach cybersecurity concepts | Lessons, scenarios, quizzes, and planned challenges |
+| Teach cybersecurity concepts | Lessons, scenarios, quizzes, and scenario challenges |
 | Provide practice | Challenge board and interactive lesson activities |
 | Give feedback | Quiz explanations and lesson decision feedback |
 | Support student accounts | Registration, login, session checking, and logout |
-| Save progress | Student-specific challenge completion and course percentages |
+| Save progress | Student-specific lesson-page, quiz, and challenge history |
 | Protect student information | Minimal account fields, hashed passwords, and HTTP-only session cookies |
 
 ### Non-functional requirements
@@ -232,13 +259,15 @@ CipherQuest is implemented as a full-stack web application using:
 - React 19 and TypeScript.
 - Tailwind CSS 4 and custom global styles.
 - Prisma 6 as the type-safe database ORM.
-- SQLite for local development.
+- Supabase PostgreSQL for persistent application data.
 - Node.js cryptographic APIs for password and session-token handling.
 
 Next.js provides the page structure and server route handlers. React provides
 the interactive lesson, quiz, challenge, authentication, and progress
-interfaces. Prisma and SQLite provide persistent student, session, challenge,
-and progress data.
+interfaces. Prisma with its PostgreSQL driver adapter provides access to
+student, session, challenge, page-progress, challenge-attempt, and quiz-attempt
+data stored in Supabase PostgreSQL. The current local feature changes still
+require deployment on Vercel.
 
 ### Application components
 
@@ -247,11 +276,15 @@ The current source structure is organized into the following areas:
 | Component | Purpose |
 | --- | --- |
 | `src/app/page.tsx` | Home page and project introduction |
+| `src/app/home-navigation.tsx` | Session-aware sign-in and sign-out navigation |
 | `src/app/courses/` | K-12 course map, lessons, and quizzes |
+| `src/app/courses/networks/` | Grade 6 Network Journeys lesson and quiz |
 | `src/app/challenges/` | Challenge board and challenge selection |
+| `src/app/challenges/[slug]/` | Scenario challenge page and answer feedback |
+| `src/app/courses/_components/` | Shared lesson-progress and assessment-gate components |
 | `src/app/progress/` | Signed-in student progress view |
 | `src/app/login/` | Registration and sign-in interface |
-| `src/app/about/` | Educational purpose and project information |
+| `src/app/about/` | Project overview, current modules, and GitHub link |
 | `src/app/api/` | Authentication, challenge, and progress route handlers |
 | `src/lib/course-data.ts` | Implemented course catalog |
 | `src/lib/challenge-data.ts` | Implemented challenge catalog |
@@ -260,22 +293,38 @@ The current source structure is organized into the following areas:
 
 ### Lessons and quizzes
 
-The current lesson content focuses on passwords, social engineering, and an
-introductory encryption module. Lessons use slide-based explanations and
-prompts. The encryption module explains the difference between reversible
-encryption and one-way hashing, including fixed-length digests, collisions,
-password salts, and integrity checks. It also includes Hash Hunt, a
-five-round, hint-aware game in which students compare fictional digests,
-identify changed data, distinguish hashing from encryption, and reason about
-salted password records. Network Journeys and Linux Foundations remain planned
-curriculum topics and are not counted as completed modules in the current
-prototype.
-Quizzes provide multiple-choice questions, calculate a score in the browser,
-and display answer explanations.
+Five modules currently provide lesson content: Password Power, Social
+Engineering, The Second Lock (multi-factor authentication), Network Journeys,
+and Intro to Encryption. Lessons use slide-based explanations and decision
+prompts. Network Journeys is a Grade 6 module covering connected devices,
+routers, packets, DNS, HTTPS, and safer Wi-Fi choices. Its scenario asks
+students to respond to an unfamiliar network that requests an app install.
+The Grade 6 course is linked from the course map and continues to the Grade 7
+encryption module.
 
-Quiz attempts are not yet saved to the database. This means the current
-progress system records challenge completion, but it does not yet provide a
-complete history of quiz performance.
+The encryption module explains the difference between reversible encryption
+and one-way hashing, including fixed-length digests, collisions, password
+salts, and integrity checks. It also includes Hash Hunt, a five-round,
+hint-aware game in which students compare fictional digests, identify changed
+data, distinguish hashing from encryption, and reason about salted password
+records.
+
+Quizzes provide multiple-choice questions and display answer explanations.
+All five quizzes submit attempts for signed-in students. The server calculates
+scores from its own answer keys, stores each attempt, and marks challenge
+progress when the student passes. Quizzes are locked until the student
+completes every page in the matching lesson.
+
+Lesson pages unlock in order. Students explicitly mark a page as read to
+continue; some pages also include a short practice interaction, while
+explanatory pages remain content-focused. Signed-in progress is stored per
+student in PostgreSQL. Guest progress uses browser `sessionStorage` and must be
+repeated in a new tab session.
+
+The challenge board links to five dedicated, safe scenario activities.
+Students can request a hint, submit a choice, receive server-validated
+feedback, and review saved challenge attempts. The activities are
+multiple-choice simulations rather than free-form flags.
 
 ### Authentication and data protection
 
@@ -289,13 +338,16 @@ database stores a SHA-256 hash of that token, while the raw token is sent in an
 HTTP-only cookie. Protected requests hash the cookie token and look up an
 unexpired session. Sessions currently expire after 30 days.
 
-These measures are appropriate for the local prototype, but production
-deployment would require additional security review, secret management,
-transport security, rate limiting, monitoring, and privacy review.
+The application is hosted on Vercel and uses Supabase PostgreSQL. Hosting does
+not replace the need for additional security review, rate limiting, monitoring,
+backup and retention policies, and privacy review before use with real
+students.
 
 ### Database design
 
-The runtime database currently contains the following models:
+The local Prisma schema defines the following models. The
+`LessonProgress` and `ChallengeAttempt` additions have a versioned migration,
+but that migration has not yet been applied to the hosted database:
 
 | Model | Purpose |
 | --- | --- |
@@ -303,12 +355,18 @@ The runtime database currently contains the following models:
 | `Session` | Stores a hashed authenticated-session token and expiration |
 | `Challenge` | Stores a challenge catalog entry |
 | `Progress` | Connects a student to a challenge and stores completion data |
+| `QuizAttempt` | Stores a student's saved quiz score, answers, and result |
+| `LessonProgress` | Stores a signed-in student's completed lesson page |
+| `ChallengeAttempt` | Stores a submitted choice, correctness, hint use, and timestamp |
 
 The main relationships are:
 
 ```text
 Student 1 ---- many Session
 Student 1 ---- many Progress many ---- 1 Challenge
+Student 1 ---- many QuizAttempt many ---- 1 Challenge
+Student 1 ---- many LessonProgress
+Student 1 ---- many ChallengeAttempt many ---- 1 Challenge
 ```
 
 Course and challenge catalog content currently begins in typed TypeScript
@@ -324,34 +382,50 @@ student/challenge progress record.
 | `/api/auth/login` | `POST` | Verifies credentials and starts a session |
 | `/api/auth/session` | `GET`, `DELETE` | Reads the current student or destroys the current session |
 | `/api/challenges` | `GET` | Reads challenge records |
-| `/api/progress` | `GET`, `POST` | Reads or records student challenge progress |
-| `/api/course-progress` | `GET` | Calculates course completion |
+| `/api/challenges/[slug]` | `GET`, `POST` | Reads a safe scenario and validates/saves a submitted answer |
+| `/api/lesson-progress` | `GET`, `POST` | Reads and records sequential lesson-page progress |
+| `/api/progress` | `GET` | Reads saved challenge, quiz, and challenge-attempt history |
+| `/api/course-progress` | `GET` | Calculates course progress from completed lesson pages |
+| `/api/quiz-attempts` | `POST` | Calculates, validates, and saves a quiz attempt; passing attempts update challenge progress |
 
 ### Current implementation limitations
 
 The following limitations are known and intentionally documented:
 
-- The explicit flag-submission interface and flag validation are planned.
+- The explicit free-form flag-submission interface and flag validation are planned.
 - Only a subset of the full K-12 curriculum has lesson content.
-- Quiz attempts and scores are not yet persisted.
 - Teacher, classroom, assignment, and reporting features are not implemented.
-- The challenge system needs more complete hints, explanations, and scoring.
-- Automated tests and formal user-testing evidence are still to be added.
+- Lesson completion is self-attested by clicking the read-and-continue control.
+- Guest progress is tab-session-only and is not synchronized to student accounts.
+- The new lesson and challenge progress migration has not yet been applied to
+  the hosted Supabase database.
+- Formal user-testing evidence and broader automated route/UI tests remain to
+  be added.
 
 ## Analysis and Verification
 
 ### Current verification
 
+Automated verification of the local working tree passed: `npm run lint`,
+`npm test` (16 tests), and `npm run build`. The production build includes the
+lesson-progress API and the five dedicated challenge routes. These checks do
+not replace manual browser testing, validation against a migrated database,
+or a formal educational evaluation.
+
 The current prototype can be manually verified through the following workflow:
 
 1. Open the home page and review the project introduction.
 2. Navigate to the course map and select an implemented topic.
-3. Complete a lesson and quiz and confirm that feedback is displayed.
+3. Complete the lesson pages in order, then complete the quiz and confirm that
+   feedback is displayed.
 4. Register a student account or sign in.
-5. Complete an available challenge.
-6. Open the progress page and confirm that completion is associated with the
-   signed-in student.
-7. Sign out, sign in again, and confirm that saved challenge progress remains.
+5. Confirm that the next lesson page and its quiz/challenge remain locked until
+   their prerequisites are completed.
+6. Complete a scenario challenge and confirm correct and incorrect answers
+   receive feedback.
+7. Open the progress page and confirm saved lesson, quiz, and challenge history
+   is associated with the signed-in student.
+8. Sign out, sign in again, and confirm that saved progress remains.
 
 **Results to add:** [Record the date, browser, operating system, test account
 type, expected result, observed result, and pass/fail status for each step.]
@@ -361,12 +435,13 @@ type, expected result, observed result, and pass/fail status for each step.]
 | Area | Current evidence | Status |
 | --- | --- | --- |
 | Home page and navigation | Implemented pages and navigation flow | Implemented |
-| Lesson presentation | Four topic modules with slide-based content | Partially implemented |
-| Quiz feedback | Multiple-choice scoring and explanations | Implemented for current quizzes |
+| Lesson presentation | Five topic modules with slide-based content | Partially implemented |
+| Quiz feedback and persistence | Server-scored attempts for all five modules | Implemented |
 | Authentication | Registration, login, session check, logout | Implemented |
 | Challenge catalog | Challenge board with metadata | Implemented |
 | Flag validation | No explicit submission/validation flow yet | Planned |
-| Progress persistence | SQLite-backed student challenge progress | Implemented for challenges |
+| Progress persistence | Supabase-backed lesson, quiz, and challenge progress | Implemented in local code; migration pending |
+| Production hosting | Vercel application connected to Supabase PostgreSQL | Deployed; operational testing evidence to add |
 | Full K-12 curriculum | Grade map exists; many topics are placeholders | Partially implemented |
 | Accessibility evaluation | Not formally evaluated yet | Pending |
 | Security testing | Design safeguards documented; formal testing pending | Pending |
@@ -395,10 +470,12 @@ documentation.]
 
 The next implementation priorities are:
 
-1. Add explicit challenge pages with instructions, hints, answer or flag
-   submission, validation, and educational feedback.
-2. Expand lesson content across the K-12 grade map.
-3. Persist quiz attempts, scores, and answer history.
+1. Apply the new database migration to Supabase before deploying the local
+   lesson and challenge progress features.
+2. Expand lesson content across the K-12 grade map, building on the new Grade 6
+   networking module.
+3. Add optional free-form flag submission to complement the existing
+   scenario-based multiple-choice activities.
 4. Add more challenges with progressive difficulty and safe simulations.
 5. Improve accessibility and perform structured usability testing.
 6. Add automated tests for authentication, API routes, progress tracking, and
@@ -410,24 +487,28 @@ The next implementation priorities are:
 9. Move growing course content toward a content-management workflow rather
    than hard-coded records.
 
-Potential production work includes deployment configuration, database
-hardening, rate limiting, observability, backup and retention policies, and a
-formal privacy and security review. These items are outside the current local
-prototype scope.
+The prototype is hosted through Vercel with Supabase PostgreSQL. Remaining
+production-readiness work includes database hardening, rate limiting,
+observability, backup and retention policies, and a formal privacy and
+security review.
 
 ## Conclusion
 
-CipherQuest is a working prototype for introducing cybersecurity concepts to
-K-12 students through lessons, quizzes, scenarios, and CTF-inspired
-activities. The current implementation establishes the main application
-structure, grade-level curriculum map, authentication flow, database schema,
-challenge catalog, and student progress workflow.
+CipherQuest is a hosted working prototype for introducing cybersecurity
+concepts to K-12 students through lessons, quizzes, scenarios, and
+CTF-inspired activities. Its five current modules include the Grade 6 Network
+Journeys course, alongside the grade-level curriculum map, authentication
+flow, Supabase PostgreSQL database, challenge catalog, and student progress
+workflow.
 
 The project is not yet complete. The most important remaining work is to
-implement explicit flag-based challenges, expand the curriculum, save quiz
-results, and collect usability and educational evidence. By documenting these
-limitations now, the report can be updated as features are built without
-claiming that planned work has already been completed.
+expand the curriculum, add optional free-form flag challenges, apply the new
+lesson and challenge progress migration before deployment, and collect
+usability and educational evidence. The About-page refresh, Grade 6 course,
+sequential lesson progression, and scenario challenge activities are local
+changes awaiting review before publication. By documenting these limitations
+and implementation states, the report avoids claiming that unreleased or
+planned work is already available to users.
 
 The final report will determine whether the completed prototype meets its
 educational and technical goals using implementation evidence, testing
@@ -441,16 +522,16 @@ security, accessibility, and future expansion.
 | Homepage introducing the CTF | Implemented | Home page introduces CipherQuest, pathways, and quests |
 | Student login/account page | Implemented | Registration, login, session check, and logout |
 | Challenge selection page | Implemented | Quest board lists challenge topics, difficulty, and points |
-| Individual challenge pages | Partially implemented | Lesson pages exist; dedicated challenge pages are planned |
+| Individual challenge pages | Implemented | Five safe, scenario-based activities provide answer validation and feedback |
 | Flag submission interface | Planned | Add an answer/flag field and server-side validation |
-| Student progress/score page | Partially implemented | Challenge completion and course percentages are persisted |
-| Educational purpose information | Implemented | About page and project documentation |
-| Age-appropriate content | Partially implemented | Grade map and four topic modules exist |
+| Student progress/score page | Implemented for current modules | Lesson pages, quiz attempts, challenge attempts, and course completion are shown |
+| Educational purpose information | Implemented | About page describes the project, links to modules, and links to the source repository |
+| Age-appropriate content | Partially implemented | Grade map and five topic modules exist |
 | Progressive difficulty | Partially implemented | Difficulty metadata exists; more levels and evaluation are needed |
-| Immediate feedback | Implemented for current lessons/quizzes | Add feedback for flag submissions |
-| Hints and explanations | Partially implemented | Lesson and quiz explanations exist; challenge hints are planned |
+| Immediate feedback | Implemented for current lessons, quizzes, and scenario challenges | Add feedback for future flag submissions |
+| Hints and explanations | Implemented for current activities | Improve challenge content and evaluate feedback quality |
 | Modular challenge design | Implemented in prototype structure | Catalogs are centralized in `src/lib/` |
-| Reliable progress after logout | Implemented for challenges | Progress records are tied to student accounts |
+| Reliable progress after logout | Implemented for signed-in students | Lesson, quiz, and challenge records are tied to student accounts |
 | Minimal student data | Implemented as a prototype goal | Account data is limited to authentication and progress needs |
 
 ## Appendix B: Planned Screenshots and Demonstration Evidence
@@ -459,12 +540,13 @@ Add one captioned figure for each completed workflow:
 
 1. Home page and explanation of the CTF-inspired learning model.
 2. Grade-level course map.
-3. Lesson slide with a scenario prompt.
-4. Quiz question and answer explanation.
-5. Challenge page with instructions, hint, and answer/flag field.
-6. Correct and incorrect submission feedback.
-7. Registration or login page.
-8. Student progress page after completing an activity.
+3. About page with the GitHub project link.
+4. Grade 6 Network Journeys lesson and Wi-Fi scenario.
+5. Quiz question and answer explanation.
+6. Scenario challenge page with instructions, optional hint, and answer choices.
+7. Correct and incorrect submission feedback.
+8. Registration or login page.
+9. Student progress page after completing an activity.
 
 Suggested caption format:
 
@@ -479,8 +561,8 @@ Suggested caption format:
 | Initial system design | Research background, define users, design architecture, and plan database | Prototype architecture and schema implemented |
 | Proof of concept | Build web application, frontend, backend, database, homepage, and navigation | Implemented |
 | Core interaction | Add challenge interaction, flag submission, validation, and basic user interaction | Lessons and challenge board implemented; flag flow pending |
-| Accounts and progress | Add scoring, progress tracking, user accounts, and challenges | Accounts and challenge progress implemented; quiz persistence pending |
-| Curriculum expansion | Develop beginner and intermediate cybersecurity challenges | Four topic modules implemented; expansion pending |
+| Accounts and progress | Add scoring, progress tracking, user accounts, and challenges | Accounts, lesson progress, challenge progress, and all five quiz attempts implemented locally |
+| Curriculum expansion | Develop beginner and intermediate cybersecurity challenges | Five topic modules implemented, including Grade 6 networking; expansion pending |
 | Integration | Integrate the prototype and improve the interface | Ongoing |
 | Testing | Evaluate usability, challenge difficulty, instructions, and engagement | Pending |
 | Refinement | Apply testing results to UI, content, hints, scoring, performance, and security | Pending |
@@ -502,7 +584,7 @@ technical sources used in the Related Work and evaluation sections.
   https://owasp.org/www-project-password-storage-cheat-sheet/
 - Prisma. *Prisma Documentation*. https://www.prisma.io/docs
 - React. *React Documentation*. https://react.dev/
-- SQLite. *SQLite Documentation*. https://www.sqlite.org/docs.html
+- Supabase. *Prisma Guide*. https://supabase.com/docs/guides/database/prisma
 - TypeScript. *TypeScript Documentation*. https://www.typescriptlang.org/docs/
 - Vercel. *Next.js Documentation*. https://nextjs.org/docs
 

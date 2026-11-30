@@ -28,6 +28,10 @@ The report draft is available in
 senior-project structure and separates implemented features from planned work
 so it can be updated as the prototype grows.
 
+The latest lesson-progression and challenge-flow improvements are local and
+have not been pushed or deployed. Their Prisma migration must be applied to
+Supabase before those changes can run against the hosted database.
+
 ## Project goal
 
 The goal of this project is to design and prototype a learning experience that
@@ -93,14 +97,16 @@ The application is organized around several student-facing areas:
   Each grade has age-appropriate topic placeholders, and selected topics link
   to implemented lessons.
 - **Lessons** - Presents interactive slide-based material with prompts,
-  explanations, scenario choices, and a consistent final-slide completion flow.
+  explanations, scenario choices, and sequential page locks. Students mark a
+  page read to unlock the next one.
 - **Quizzes** - Provides multiple-choice assessments for implemented lessons,
   including feedback, answer explanations, passing thresholds, and saved
   attempts for signed-in students.
 - **Challenges** - Presents a quest board with challenge categories,
-  difficulty levels, and point values.
-- **Progress** - Displays a signed-in student's completed challenges and
-  course completion percentages.
+  difficulty levels, and point values, plus five dedicated scenario activities
+  with hints, answer checking, and feedback.
+- **Progress** - Displays a signed-in student's completed lesson pages, saved
+  quiz attempts, challenge attempts, and course completion percentages.
 - **Authentication** - Allows students to register, sign in, check their
   current session, and sign out.
 
@@ -111,18 +117,20 @@ The currently implemented content focuses on:
 | Passwords and passphrases | Building strong, private, and unique passwords |
 | Social engineering | Recognizing pressure, impersonation, and phishing clues |
 | Multi-factor authentication | Using a second proof, handling sign-in prompts, and keeping one-time codes private |
+| Networks and the internet | Understanding packets, routers, DNS, HTTPS, and safer Wi-Fi choices (Grade 6) |
 | Intro to encryption | Understanding encryption, hashing, salts, collisions, and integrity checks through the Hash Hunt game (Grade 7) |
 
-The prototype currently focuses on four connected learning modules. The
-Multi-factor Authentication module is designed for Grade 5, while the Intro to
-Encryption module is placed in Grade 7 because its hashing and integrity
-concepts require more technical background. Network
-Journeys and Linux Foundations are outside the current product flow and their
-placeholder routes have been removed. The Intro to Encryption module includes the Hash Hunt game, where students use
-fictional evidence to compare digests, identify changed data, distinguish
-hashing from encryption, and understand why password salts matter. The grade
-map contains a broader K-12 curriculum plan, and additional topics remain
-placeholders while the lessons are developed.
+The prototype currently focuses on five connected learning modules. Network
+Journeys introduces how devices exchange information, how packets and routers
+help move it, how DNS finds a website address, and what HTTPS does and does not
+guarantee. It also gives students a safe-choice scenario about unknown Wi-Fi
+networks. The Multi-factor Authentication module is designed for Grade 5,
+while Intro to Encryption is placed in Grade 7 because hashing and integrity
+concepts require more technical background. Its Hash Hunt game uses fictional
+evidence to compare digests, identify changed data, distinguish hashing from
+encryption, and understand why password salts matter. The grade map contains a
+broader K-12 curriculum plan, and additional topics remain placeholders while
+the lessons are developed.
 
 ### Implemented course activities
 
@@ -134,6 +142,7 @@ and a challenge record:
 | 2 | Password power | Password Detective: identify common weak passwords | Passphrase check |
 | 4 | Social engineering | Inbox Detective: evaluate suspicious messages and requests | Phishing field test |
 | 5 | The second lock | MFA Shield: approve safe sign-ins and deny suspicious prompts | Second-lock check |
+| 6 | Network journeys | Packet Path Finder: choose a safer Wi-Fi connection | Packet Path check |
 | 7 | Intro to encryption | Hash Hunt: compare fingerprints and distinguish hashing from encryption | Hash Hunt check |
 
 Interactive activities use the shared
@@ -144,6 +153,13 @@ round counter, score, immediate feedback, and completion state. The course
 catalog in `src/lib/course-data.ts` is the source of truth for grade,
 navigation, challenge, activity, and assessment metadata; challenge records
 are derived from it.
+
+Lesson pages unlock sequentially within each course. Quiz and challenge pages
+remain locked until the course's lesson pages are complete; the five courses
+themselves remain accessible. Signed-in students save lesson progress in the
+database, while guests keep progress in `sessionStorage` for the current tab
+session only. Scenario challenge answers are checked on the server. The
+challenge activities use multiple-choice scenarios, not free-form CTF flags.
 
 ## Requirements and implementation status
 
@@ -156,16 +172,16 @@ complete.
 | Homepage introducing the CTF | **Implemented** | Home page introduces CipherQuest, pathways, and quests |
 | Student login/account page | **Implemented** | Registration, login, session check, and sign out |
 | Challenge selection page | **Implemented** | Quest board lists challenge topics, difficulty, and points |
-| Individual challenge pages | **Partially implemented** | Course lesson pages exist; more challenge-specific pages are planned |
-| Flag submission interface | **Planned** | Current proof of concept uses lesson decisions and challenge completion; add explicit flag validation |
-| Student progress/score page | **Partially implemented** | Completed challenges and course percentages are persisted; detailed scoring is still limited |
+| Individual challenge pages | **Implemented** | Five safe, scenario-based activities include answer submission and feedback |
+| Flag submission interface | **Planned** | Current challenge activities use multiple-choice answers; add explicit flag validation |
+| Student progress/score page | **Implemented for current modules** | Lesson pages, quiz attempts, challenge attempts, and course completion are shown |
 | Educational purpose information | **Implemented** | About page and project documentation explain the learning purpose |
-| Age-appropriate content | **Partially implemented** | Grade map and four topic modules exist; full K-12 content remains future work |
+| Age-appropriate content | **Partially implemented** | Grade map and five topic modules exist; full K-12 content remains future work |
 | Progressive difficulty | **Partially implemented** | Challenges have difficulty labels; more levels and validation are needed |
-| Immediate feedback | **Implemented for current lessons/quizzes** | Scenario choices and quizzes show explanations; flag feedback is planned |
-| Hints and educational explanations | **Partially implemented** | Lesson and quiz explanations exist; challenge hints are planned |
+| Immediate feedback | **Implemented for current activities** | Scenario challenges and quizzes show explanations; future flag feedback remains planned |
+| Hints and educational explanations | **Implemented for current modules** | Scenario challenges provide optional hints and answer explanations |
 | Modular challenge design | **Implemented in prototype structure** | Challenge and course catalogs are centralized in `src/lib/` |
-| Reliable progress after logout | **Implemented for challenges** | `Progress` records are tied to a student account in PostgreSQL |
+| Reliable progress after logout | **Implemented for signed-in students** | Lesson, quiz, and challenge records are tied to student accounts |
 | Minimal student data | **Implemented as a prototype goal** | Student records currently contain display name, email, password hash, grade band, and timestamps |
 
 ## Functional requirements
@@ -177,13 +193,14 @@ student workflow:
 2. The student reads the project introduction and chooses a grade-appropriate
    course or challenge.
 3. The student reviews a lesson, prompt, or challenge scenario.
-4. The student submits an answer or completes the activity.
+4. The student completes lesson pages in order, then submits an answer or
+   completes the unlocked activity.
 5. The system provides immediate feedback and an educational explanation.
 6. A signed-in student receives saved completion and score information.
 7. The student returns to the progress page to review completed work.
 
-The planned CTF workflow adds a flag submission step between steps 3 and 5.
-That feature is intentionally marked as unfinished in the status table above.
+The planned free-form CTF workflow adds a flag submission step; the current
+challenge activities instead use server-validated multiple-choice answers.
 
 ## Non-functional requirements
 
@@ -263,11 +280,16 @@ provides typed database access to Supabase PostgreSQL.
 - **Challenge completion:** The server validates the challenge slug, upserts
   the challenge catalog record, and upserts one `Progress` record per
   student/challenge pair.
-- **Course progress:** The server maps each course to its challenge and
-  reports completion based on the student's completed `Progress` records.
-- **Quiz scoring:** Current quizzes hold questions and answers in the page
-  component, calculate the score in the browser, and show explanations. Saving
-  quiz attempts is planned.
+- **Lesson progress:** Signed-in students save each page completion to
+  `LessonProgress`; the API rejects attempts to skip an incomplete prior page.
+  Guests store completed pages in tab-scoped `sessionStorage`.
+- **Course progress:** The server calculates the lesson completion percentage
+  from the student's completed page records.
+- **Quiz scoring:** The server checks answer indexes against canonical
+  course-specific answer keys, calculates the score, and saves each signed-in
+  student's attempt. A passing result updates the associated challenge record.
+- **Challenge attempts:** The server serves scenario content without exposing
+  correct answers, checks submissions, and saves signed-in attempts.
 
 ### User interface flow
 
@@ -292,7 +314,7 @@ The final report and presentation should include screenshots or wireframes for:
 1. Home page and explanation of the CTF.
 2. Grade-level course map.
 3. Lesson slide with a scenario prompt.
-4. Challenge page with instructions, hint, and answer/flag field.
+4. Scenario challenge page with instructions, optional hint, and answer choices.
 5. Feedback state after a correct or incorrect submission.
 6. Student progress page.
 
@@ -368,7 +390,7 @@ younger students while still presenting serious cybersecurity topics.
 │   ├── app/
 │   │   ├── api/                      # Authentication, challenge, and progress APIs
 │   │   ├── courses/                  # Course map, lessons, and quizzes
-│   │   ├── challenges/               # Challenge board
+│   │   ├── challenges/               # Challenge board and scenario activities
 │   │   ├── progress/                 # Student progress page
 │   │   ├── login/                    # Registration and sign-in interface
 │   │   ├── about/                    # Project/about page
@@ -414,26 +436,35 @@ content-management workflow.
 ### Runtime database schema
 
 Prisma manages a PostgreSQL database using the schema in
-`prisma/schema.prisma`.
+`prisma/schema.prisma`. The local schema includes lesson and challenge attempt
+progress models whose migration has not yet been applied to the hosted
+Supabase database.
 
 | Model | Purpose | Important fields and relationships |
 | --- | --- | --- |
-| `Student` | Stores a learner account | Display name, unique email, password hash, grade band, created date; has many `Progress` and `Session` records |
+| `Student` | Stores a learner account | Display name, unique email, password hash, grade band, created date; has related session, lesson, quiz, and challenge progress records |
 | `Session` | Stores an authenticated login session | Hashed session token, student relationship, expiration date, created date |
 | `Challenge` | Stores a challenge available to a student | Unique slug, title, category, grade band, difficulty, points, description |
 | `Progress` | Connects a student to a challenge | Completion state, score, completion date; unique per student/challenge pair |
+| `LessonProgress` | Stores a completed lesson page | Student, course slug, page index, completion time; unique per student/course/page |
+| `QuizAttempt` | Stores a submitted quiz result | Student, course slug, score, selected answers, pass state, submission time |
+| `ChallengeAttempt` | Stores a submitted scenario answer | Student, challenge, selected choice, correctness, hint use, submission time |
 
 The relationships are designed around the student journey:
 
 ```text
 Student 1 ---- many Session
 Student 1 ---- many Progress many ---- 1 Challenge
+Student 1 ---- many LessonProgress
+Student 1 ---- many QuizAttempt
+Student 1 ---- many ChallengeAttempt many ---- 1 Challenge
 ```
 
 Student and session records are persisted in PostgreSQL. Challenge catalog entries
 begin in `challenge-data.ts`; when progress is recorded, the corresponding
 challenge is upserted into the `Challenge` table and connected to the student
-through `Progress`.
+through `Progress`. Lesson completion is stored one row per student, course,
+and page; quiz and challenge submissions are saved as attempts.
 
 Passwords are not stored in plain text. The authentication helper uses
 Node.js `scryptSync` with a random salt, and session cookies contain a token
@@ -450,15 +481,16 @@ The application uses Next.js route handlers under `src/app/api`:
 | `/api/auth/login` | `POST` | Verifies credentials and starts a session |
 | `/api/auth/session` | `GET`, `DELETE` | Reads the current student or destroys the current session |
 | `/api/challenges` | `GET` | Reads challenge records from the database |
-| `/api/progress` | `GET`, `POST` | Reads a student's progress or records a completed challenge |
-| `/api/course-progress` | `GET` | Calculates course completion from completed challenge records |
-| `/api/quiz-attempts` | `POST` | Validates and saves a quiz attempt; passing attempts complete the related challenge |
+| `/api/challenges/[slug]` | `GET`, `POST` | Reads a scenario and validates/saves a submitted answer |
+| `/api/lesson-progress` | `GET`, `POST` | Reads and records sequential lesson-page progress |
+| `/api/progress` | `GET` | Reads saved quiz, challenge, and challenge-attempt history |
+| `/api/course-progress` | `GET` | Calculates course completion from completed lesson pages |
+| `/api/quiz-attempts` | `POST` | Scores submitted answers on the server and saves the attempt; passing attempts update challenge progress |
 
-Lesson quizzes calculate their current result in the browser and submit the
-attempt to `/api/quiz-attempts` when finished. The route validates the course
-slug, score, maximum score, and integer answer list before saving a
-`QuizAttempt`. Passing thresholds are 75% for the current courses and 80% for
-Social Engineering.
+Lesson quizzes submit selected answer indexes to `/api/quiz-attempts`. The
+route checks that the lesson is complete, validates answers against its
+server-owned answer key, calculates the score, and saves the attempt.
+Passing thresholds are 75% for most courses and 80% for Social Engineering.
 
 ## Getting started
 

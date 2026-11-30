@@ -8,6 +8,7 @@ describe("course catalog", () => {
       expect(course.lessonPath).toMatch(/^\/courses\/.+/);
       expect(course.quizPath).toMatch(/^\/courses\/.+\/quiz$/);
       expect(course.challengeSlug).toBeTruthy();
+      expect(course.slideCount).toBeGreaterThan(0);
       expect(course.activityTitle).toBeTruthy();
       expect(course.points).toBeGreaterThan(0);
     }
@@ -22,6 +23,7 @@ describe("course catalog", () => {
         category: course.topic,
         gradeBand: course.grade,
         coursePath: course.lessonPath,
+        challengePath: `/challenges/${course.challengeSlug}`,
       });
     }
   });
@@ -29,5 +31,16 @@ describe("course catalog", () => {
   it("returns a course by slug and rejects unknown slugs", () => {
     expect(getCourse("multi-factor-authentication").activityTitle).toBe("MFA Shield");
     expect(() => getCourse("does-not-exist")).toThrow("Unknown course: does-not-exist");
+  });
+
+  it("registers the Grade 6 network module in the learning catalog", () => {
+    expect(getCourse("networks")).toMatchObject({
+      title: "Network journeys",
+      grade: "6",
+      topic: "Networks and the internet",
+      lessonPath: "/courses/networks",
+      quizPath: "/courses/networks/quiz",
+      challengeSlug: "packet-path",
+    });
   });
 });

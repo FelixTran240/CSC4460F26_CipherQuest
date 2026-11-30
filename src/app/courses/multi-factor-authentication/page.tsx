@@ -19,5 +19,5 @@ const slides: readonly LessonSlide[] = [
 ] as const;
 
 export default function MultiFactorAuthenticationLesson() {
-  return <LessonPage courseSlug="multi-factor-authentication" challengeSlug="second-lock" nextChallengeHref="/challenges" nextChallengeTitle="More challenges" assessmentHref="/courses/multi-factor-authentication/quiz" assessmentLabel="Take the second-lock quiz" heading={<>The second<br /><em>lock.</em></>} summary="Learn how multi-factor authentication adds a second proof, how to handle sign-in prompts, and why codes and recovery plans must stay private." slides={slides} />;
+  return <LessonPage courseSlug="multi-factor-authentication" challengeSlug="second-lock" nextChallengeHref="/courses/networks" nextChallengeTitle="Network journeys" assessmentHref="/courses/multi-factor-authentication/quiz" assessmentLabel="Take the second-lock quiz" heading={<>The second<br /><em>lock.</em></>} summary="Learn how multi-factor authentication adds a second proof, how to handle sign-in prompts, and why codes and recovery plans must stay private." slides={slides} />;
 }

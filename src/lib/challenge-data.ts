@@ -9,4 +9,5 @@ export const challengeData = courseData.map((course) => ({
   points: course.points,
   description: course.description,
   coursePath: course.lessonPath,
+  challengePath: `/challenges/${course.challengeSlug}`,
 }));

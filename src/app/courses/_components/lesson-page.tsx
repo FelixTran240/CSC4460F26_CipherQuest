@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { getCourse } from "@/lib/course-data";
 import ActivityFrame from "./activity-frame";
+import useLessonProgress from "./use-lesson-progress";
 
 function toyHash(value: string) {
   let first = 0x811c9dc5;
@@ -26,6 +27,7 @@ export type LessonSlide = {
   choices?: readonly string[];
   correctChoice?: number;
   feedback?: string;
+  incorrectFeedback?: string;
   passwordGame?: readonly {
     password: string;
     hint: string;
@@ -67,7 +69,8 @@ type LessonPageProps = {
 export default function LessonPage({ courseSlug, heading, summary, slides, challengeSlug, nextChallengeHref, nextChallengeTitle, assessmentHref, assessmentLabel = "Take the quiz" }: LessonPageProps) {
   const course = getCourse(courseSlug);
   const moduleLabel = `Grade ${course.grade} · Module ${course.module}`;
-  const [activeSlide, setActiveSlide] = useState(0);
+  const [activeSlideOverride, setActiveSlideOverride] = useState<number | null>(null);
+  const [savingSlide, setSavingSlide] = useState(false);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
   const [passwordGuess, setPasswordGuess] = useState("");
   const [passwordRound, setPasswordRound] = useState(0);
@@ -84,14 +87,19 @@ export default function LessonPage({ courseSlug, heading, summary, slides, chall
   const [mfaSubmitted, setMfaSubmitted] = useState(false);
   const [mfaScore, setMfaScore] = useState(0);
   const [passwordDemoChoice, setPasswordDemoChoice] = useState<"weak" | "strong" | null>(null);
-  const [completionState, setCompletionState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const lessonProgress = useLessonProgress(courseSlug, slides.length);
+  const firstIncomplete = lessonProgress.completedSlideIndexes.length >= slides.length
+    ? slides.length - 1
+    : lessonProgress.completedSlideIndexes.length;
+  const activeSlide = activeSlideOverride ?? firstIncomplete;
   const slide = slides[activeSlide];
   const passwordChallenge = slide.passwordGame?.[passwordRound];
   const hashChallenge = slide.hashGame?.[hashRound];
   const mfaChallenge = slide.mfaGame?.[mfaRound];
 
   function changeSlide(nextSlide: number) {
-    setActiveSlide(nextSlide);
+    if (!lessonProgress.isSlideUnlocked(nextSlide)) return;
+    setActiveSlideOverride(nextSlide);
     setSelectedChoice(null);
     setPasswordGuess("");
     setPasswordRound(0);
@@ -163,18 +171,34 @@ export default function LessonPage({ courseSlug, heading, summary, slides, chall
     setMfaSubmitted(false);
   }
 
-  async function completeChallenge() {
-    if (!challengeSlug || completionState === "saving" || completionState === "saved") return;
-    setCompletionState("saving");
-    try {
-      const response = await fetch("/api/progress", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: challengeSlug }),
-      });
-      setCompletionState(response.ok ? "saved" : "error");
-    } catch {
-      setCompletionState("error");
+  async function completeCurrentSlide() {
+    if (savingSlide || lessonProgress.loading) return;
+    if (lessonProgress.completedSlideIndexes.includes(activeSlide)) {
+      if (activeSlide < slides.length - 1) changeSlide(activeSlide + 1);
+      return;
+    }
+
+    setSavingSlide(true);
+    const saved = await lessonProgress.completeSlide(activeSlide);
+    setSavingSlide(false);
+    if (saved && activeSlide < slides.length - 1) {
+      setActiveSlideOverride(activeSlide + 1);
+      setSelectedChoice(null);
+      setPasswordGuess("");
+      setPasswordRound(0);
+      setPasswordResult(null);
+      setPasswordScore(0);
+      setPasswordScored(false);
+      setHashRound(0);
+      setHashChoice(null);
+      setHashSubmitted(false);
+      setHashHintShown(false);
+      setHashScore(0);
+      setMfaRound(0);
+      setMfaChoice(null);
+      setMfaSubmitted(false);
+      setMfaScore(0);
+      setPasswordDemoChoice(null);
     }
   }
 
@@ -183,7 +207,7 @@ export default function LessonPage({ courseSlug, heading, summary, slides, chall
       <header className="inner-header">
         <Link className="brand" href="/"><span className="brand-mark">CQ</span><span>CipherQuest</span></Link>
         <div className="lesson-header-links">
-          {assessmentHref && <Link className="text-link" href={assessmentHref}>{assessmentLabel} <span aria-hidden="true">&#8594;</span></Link>}
+          {assessmentHref && (lessonProgress.isComplete ? <Link className="text-link" href={assessmentHref}>{assessmentLabel} <span aria-hidden="true">&#8594;</span></Link> : <span className="locked-assessment"><span aria-hidden="true">&#128274;</span> {assessmentLabel} locked</span>)}
           <Link className="text-link" href="/courses">Back to courses <span aria-hidden="true">&#8592;</span></Link>
         </div>
       </header>
@@ -193,7 +217,11 @@ export default function LessonPage({ courseSlug, heading, summary, slides, chall
           <h1>{heading}</h1>
           <p className="lesson-summary">{summary}</p>
           <div className="slide-list">
-            {slides.map((item, index) => <button className={`slide-tab ${index === activeSlide ? "active" : ""}`} key={item.number} onClick={() => changeSlide(index)} type="button"><span>{item.number}</span><strong>{item.label}</strong></button>)}
+            {slides.map((item, index) => {
+              const unlocked = lessonProgress.isSlideUnlocked(index);
+              const completed = lessonProgress.completedSlideIndexes.includes(index);
+              return <button aria-current={index === activeSlide ? "step" : undefined} className={`slide-tab ${index === activeSlide ? "active" : ""} ${unlocked ? "" : "locked"}`} disabled={!unlocked || lessonProgress.loading} key={item.number} onClick={() => changeSlide(index)} type="button"><span>{!unlocked ? <span aria-label="Locked">&#128274;</span> : completed ? <span aria-label="Completed">&#10003;</span> : item.number}</span><strong>{item.label}</strong></button>;
+            })}
           </div>
         </aside>
         <section className={`lesson-slide ${slide.color}`} aria-live="polite">
@@ -237,16 +265,27 @@ export default function LessonPage({ courseSlug, heading, summary, slides, chall
               <button className="text-link password-reveal" onClick={revealPassword} type="button">Show the example <span aria-hidden="true">&#8594;</span></button>
               {passwordResult && <p className={`feedback ${passwordResult === "correct" ? "correct" : ""}`}>{passwordResult === "correct" ? `Correct: “${passwordChallenge?.password}” is a common weak password. ${passwordChallenge?.explanation}` : passwordResult === "revealed" ? `The example is “${passwordChallenge?.password}.” ${passwordChallenge?.explanation}` : "Not quite. Use the hint, then try again. These examples are for learning only and should never be used as real passwords."}</p>}
               {(passwordResult === "correct" || passwordResult === "revealed") && passwordRound < slide.passwordGame.length - 1 && <button className="button button-light" onClick={nextPasswordRound} type="button">Next example <span aria-hidden="true">&#8594;</span></button>}
-            </div></ActivityFrame> : slide.choices ? <div className="scenario-check"><p className="scenario-label">Choose the safest answer</p>{slide.choices.map((choice, index) => <button className={`choice ${selectedChoice === index ? "selected" : ""}`} key={choice} onClick={() => setSelectedChoice(index)} type="button">{choice}<span aria-hidden="true">&#8594;</span></button>)}{selectedChoice !== null && <p className={`feedback ${slide.correctChoice === selectedChoice ? "correct" : ""}`}>{slide.correctChoice === selectedChoice ? slide.feedback : "Not quite. Look for a choice that protects the secret and makes the account harder to guess."}</p>}</div> : <div className="lesson-callout"><span>{slide.prompt}</span><strong>{slide.answer}</strong></div>}
+            </div></ActivityFrame> : slide.choices ? <div className="scenario-check"><p className="scenario-label">Choose the safest answer</p>{slide.choices.map((choice, index) => <button className={`choice ${selectedChoice === index ? "selected" : ""}`} key={choice} onClick={() => setSelectedChoice(index)} type="button">{choice}<span aria-hidden="true">&#8594;</span></button>)}{selectedChoice !== null && <p className={`feedback ${slide.correctChoice === selectedChoice ? "correct" : ""}`}>{slide.correctChoice === selectedChoice ? slide.feedback : slide.incorrectFeedback ?? "Not quite. Look for a choice that protects the secret and makes the account harder to guess."}</p>}</div> : <div className="lesson-callout"><span>{slide.prompt}</span><strong>{slide.answer}</strong></div>}
           </div>
           <div className="slide-controls">
             <button className="slide-arrow" disabled={activeSlide === 0} onClick={() => changeSlide(activeSlide - 1)} type="button" aria-label="Previous slide">&#8592;</button>
             <div className="progress-dots" aria-label={`Slide ${activeSlide + 1} of ${slides.length}`}>{slides.map((item, index) => <span className={index === activeSlide ? "current" : ""} key={item.number} />)}</div>
-            <button className="slide-arrow" disabled={activeSlide === slides.length - 1} onClick={() => changeSlide(activeSlide + 1)} type="button" aria-label="Next slide">&#8594;</button>
+            <button className="slide-arrow" disabled={activeSlide === slides.length - 1 || !lessonProgress.completedSlideIndexes.includes(activeSlide)} onClick={() => changeSlide(activeSlide + 1)} type="button" aria-label="Next slide">&#8594;</button>
           </div>
-          {activeSlide === slides.length - 1 && <div className="lesson-actions">{challengeSlug && <div className="lesson-completion" aria-live="polite">
-            {completionState === "saved" ? <><strong>Challenge complete!</strong>{nextChallengeHref && nextChallengeTitle && <Link className="button button-primary" href={nextChallengeHref}>Next: {nextChallengeTitle} <span aria-hidden="true">&#8594;</span></Link>}</> : <><button className="button button-dark" disabled={completionState === "saving"} onClick={completeChallenge} type="button">{completionState === "saving" ? "Saving..." : "Mark challenge complete"} <span aria-hidden="true">&#10003;</span></button>{completionState === "error" && <p className="form-error">Sign in to save your progress, then try again.</p>}</>}
-          </div>}<div className="lesson-next-actions">{assessmentHref && <Link className="button button-light" href={assessmentHref}>{assessmentLabel} <span aria-hidden="true">&#8594;</span></Link>}{nextChallengeHref && nextChallengeTitle && <Link className="text-link" href={nextChallengeHref}>Next: {nextChallengeTitle} <span aria-hidden="true">&#8594;</span></Link>}</div></div>}
+          <div className="lesson-actions"><div className="lesson-completion" aria-live="polite">
+            <button className="button button-dark" disabled={savingSlide || lessonProgress.loading || !lessonProgress.ready || (lessonProgress.completedSlideIndexes.includes(activeSlide) && activeSlide === slides.length - 1)} onClick={completeCurrentSlide} type="button">
+              {savingSlide ? "Saving page..." : lessonProgress.completedSlideIndexes.includes(activeSlide) ? activeSlide === slides.length - 1 ? "Lesson pages complete" : "Next page" : "Mark page read & continue"}
+              <span aria-hidden="true">&#8594;</span>
+            </button>
+            {lessonProgress.error && <p className="form-error">{lessonProgress.error}</p>}
+            {!lessonProgress.ready && !lessonProgress.loading && <button className="text-link" onClick={lessonProgress.retry} type="button">Retry progress check</button>}
+            {!lessonProgress.signedIn && !lessonProgress.loading && <p className="lesson-progress-note">Guest progress lasts for this tab session. Sign in to save it.</p>}
+            {lessonProgress.isComplete && <strong>Lesson complete. Practice is unlocked.</strong>}
+          </div><div className="lesson-next-actions">
+            {assessmentHref && (lessonProgress.isComplete ? <Link className="button button-light" href={assessmentHref}>{assessmentLabel} <span aria-hidden="true">&#8594;</span></Link> : <span className="locked-assessment"><span aria-hidden="true">&#128274;</span> Complete all pages to unlock the quiz</span>)}
+            {challengeSlug && (lessonProgress.isComplete ? <Link className="button button-primary" href={`/challenges/${challengeSlug}`}>Try the challenge <span aria-hidden="true">&#8594;</span></Link> : <span className="locked-assessment"><span aria-hidden="true">&#128274;</span> Complete all pages to unlock the challenge</span>)}
+            {nextChallengeHref && nextChallengeTitle && activeSlide === slides.length - 1 && lessonProgress.isComplete && <Link className="text-link" href={nextChallengeHref}>Next: {nextChallengeTitle} <span aria-hidden="true">&#8594;</span></Link>}
+          </div></div>
         </section>
       </div>
     </main>

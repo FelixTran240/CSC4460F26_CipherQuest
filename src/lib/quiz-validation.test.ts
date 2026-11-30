@@ -2,22 +2,32 @@ import { describe, expect, it } from "vitest";
 import { quizPassed, quizPassThreshold, validateQuizAttempt } from "./quiz-validation";
 
 describe("quiz attempt validation", () => {
-  it("normalizes valid numeric input", () => {
-    const result = validateQuizAttempt({ slug: "second-lock", score: 6.4, maxScore: 8.2, answers: [0, 1, 2] });
-    expect(result?.score).toBe(6);
+  it("calculates a valid attempt using the server answer key", () => {
+    const result = validateQuizAttempt({ slug: "second-lock", score: 8, maxScore: 8, answers: [0, 1, 2, 0, 1, 2, 0, 1] });
+    expect(result?.score).toBe(4);
     expect(result?.maxScore).toBe(8);
-    expect(result?.answers).toEqual([0, 1, 2]);
+    expect(result?.answers).toEqual([0, 1, 2, 0, 1, 2, 0, 1]);
     expect(result?.challenge.slug).toBe("second-lock");
   });
 
   it.each([
-    ["unknown challenge", { slug: "missing", score: 1, maxScore: 2, answers: [0] }],
-    ["negative score", { slug: "second-lock", score: -1, maxScore: 2, answers: [0] }],
-    ["score above maximum", { slug: "second-lock", score: 3, maxScore: 2, answers: [0] }],
-    ["non-integer answer", { slug: "second-lock", score: 1, maxScore: 2, answers: [0, "1"] }],
-    ["missing answers", { slug: "second-lock", score: 1, maxScore: 2, answers: null }],
+    ["unknown challenge", { slug: "missing", answers: [0] }],
+    ["too few answers", { slug: "second-lock", answers: [0] }],
+    ["non-integer answer", { slug: "second-lock", answers: [0, 1, "2", 0, 1, 2, 0, 1] }],
+    ["out-of-range answer", { slug: "second-lock", answers: [0, 1, 2, 0, 1, 2, 0, 3] }],
+    ["missing answers", { slug: "second-lock", answers: null }],
   ])("rejects %s", (_label, input) => {
     expect(validateQuizAttempt(input)).toBeNull();
+  });
+
+  it("calculates score from server-owned answers instead of the submitted score", () => {
+    const result = validateQuizAttempt({
+      slug: "packet-path",
+      score: 6,
+      maxScore: 6,
+      answers: [0, 0, 0, 0, 0, 0],
+    });
+    expect(result).toMatchObject({ score: 2, maxScore: 6 });
   });
 });
 

@@ -2,6 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import CourseworkGate from "@/app/courses/_components/coursework-gate";
+
+export default function PasswordQuiz() {
+  return <CourseworkGate courseSlug="passwords" activityName="the quiz"><PasswordQuizContent /></CourseworkGate>;
+}
 
 type QuizQuestion = {
   category: string;
@@ -72,7 +77,7 @@ const questions: readonly QuizQuestion[] = [
 
 const passingScore = 6;
 
-export default function PasswordQuiz() {
+function PasswordQuizContent() {
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<number[]>([]);
   const [submitted, setSubmitted] = useState(false);
@@ -102,6 +107,7 @@ export default function PasswordQuiz() {
     } catch {
       setSaveStatus("error");
     }
+
   }
 
   function moveNext() {

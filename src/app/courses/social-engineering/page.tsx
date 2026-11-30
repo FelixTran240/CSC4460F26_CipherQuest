@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { getCourse } from "@/lib/course-data";
+import useLessonProgress from "../_components/use-lesson-progress";
 
 const slides = [
   { number: "01", label: "The big idea", title: "Your password is a key.", text: "A password unlocks your account, messages, photos, and personal information. Keep it private, just like you would keep a house key private. Even a friend should not need to know it, and a trusted adult will not ask you to post it online.", prompt: "Rule zero", answer: "Never share a password in a message, comment, email, phone call, online form, or screenshot.", color: "mint" },
@@ -28,7 +29,8 @@ const correctChoices: Record<string, number> = { "Practice 01": 2 };
 
 export default function SocialEngineeringLesson() {
   const course = getCourse("social-engineering");
-  const [activeSlide, setActiveSlide] = useState(0);
+  const [activeSlideOverride, setActiveSlideOverride] = useState<number | null>(null);
+  const [savingSlide, setSavingSlide] = useState(false);
 type EmailScenario = {
   from: string;
   subject: string;
@@ -73,25 +75,34 @@ const emailScenarios: Record<string, EmailScenario> = {
   },
 };
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
-  const [completionState, setCompletionState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const lessonProgress = useLessonProgress(course.slug, slides.length);
+  const firstIncomplete = lessonProgress.completedSlideIndexes.length >= slides.length
+    ? slides.length - 1
+    : lessonProgress.completedSlideIndexes.length;
+  const activeSlide = activeSlideOverride ?? firstIncomplete;
   const slide = slides[activeSlide];
   const choices = practiceChoices[slide.label];
   const isPractice = choices !== undefined;
   const emailScenario = emailScenarios[slide.label];
 
   function changeSlide(nextSlide: number) {
-    setActiveSlide(nextSlide);
+    if (!lessonProgress.isSlideUnlocked(nextSlide)) return;
+    setActiveSlideOverride(nextSlide);
     setSelectedChoice(null);
   }
 
-  async function completeChallenge() {
-    if (completionState === "saving" || completionState === "saved") return;
-    setCompletionState("saving");
-    try {
-      const response = await fetch("/api/progress", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: course.challengeSlug }) });
-      setCompletionState(response.ok ? "saved" : "error");
-    } catch {
-      setCompletionState("error");
+  async function completeCurrentSlide() {
+    if (savingSlide || lessonProgress.loading) return;
+    if (lessonProgress.completedSlideIndexes.includes(activeSlide)) {
+      if (activeSlide < slides.length - 1) changeSlide(activeSlide + 1);
+      return;
+    }
+    setSavingSlide(true);
+    const saved = await lessonProgress.completeSlide(activeSlide);
+    setSavingSlide(false);
+    if (saved && activeSlide < slides.length - 1) {
+      setActiveSlideOverride(activeSlide + 1);
+      setSelectedChoice(null);
     }
   }
 
@@ -99,7 +110,7 @@ const emailScenarios: Record<string, EmailScenario> = {
     <main className="inner-page lesson-page">
       <header className="inner-header">
         <Link className="brand" href="/"><span className="brand-mark">CQ</span><span>CipherQuest</span></Link>
-        <div className="lesson-header-links"><Link className="text-link" href={course.quizPath}>Take the phishing quiz <span aria-hidden="true">&#8594;</span></Link><Link className="text-link" href="/courses">Back to courses <span aria-hidden="true">&#8592;</span></Link></div>
+        <div className="lesson-header-links">{lessonProgress.isComplete ? <Link className="text-link" href={course.quizPath}>Take the phishing quiz <span aria-hidden="true">&#8594;</span></Link> : <span className="locked-assessment"><span aria-hidden="true">&#128274;</span> Quiz locked</span>}<Link className="text-link" href="/courses">Back to courses <span aria-hidden="true">&#8592;</span></Link></div>
       </header>
       <div className="lesson-shell">
         <aside className="lesson-sidebar" aria-label="Lesson slides">
@@ -107,7 +118,11 @@ const emailScenarios: Record<string, EmailScenario> = {
           <h1>Password<br /><em>signals.</em></h1>
           <p className="lesson-summary">Notice pressure, ask why it matters, and practice reporting suspicious messages so one inbox problem does not become everyone’s problem.</p>
           <div className="slide-list">
-            {slides.map((item, index) => <button className={`slide-tab ${index === activeSlide ? "active" : ""}`} key={item.number} onClick={() => changeSlide(index)} type="button"><span>{item.number}</span><strong>{item.label}</strong></button>)}
+            {slides.map((item, index) => {
+              const unlocked = lessonProgress.isSlideUnlocked(index);
+              const completed = lessonProgress.completedSlideIndexes.includes(index);
+              return <button aria-current={index === activeSlide ? "step" : undefined} className={`slide-tab ${index === activeSlide ? "active" : ""} ${unlocked ? "" : "locked"}`} disabled={!unlocked || lessonProgress.loading} key={item.number} onClick={() => changeSlide(index)} type="button"><span>{!unlocked ? <span aria-label="Locked">&#128274;</span> : completed ? <span aria-label="Completed">&#10003;</span> : item.number}</span><strong>{item.label}</strong></button>;
+            })}
           </div>
         </aside>
         <section className={`lesson-slide ${slide.color}`} aria-live="polite">
@@ -121,9 +136,24 @@ const emailScenarios: Record<string, EmailScenario> = {
           <div className="slide-controls">
             <button className="slide-arrow" disabled={activeSlide === 0} onClick={() => changeSlide(activeSlide - 1)} type="button" aria-label="Previous slide">&#8592;</button>
             <div className="progress-dots" aria-label={`Slide ${activeSlide + 1} of ${slides.length}`}>{slides.map((item, index) => <span className={index === activeSlide ? "current" : ""} key={item.number} />)}</div>
-            <button className="slide-arrow" disabled={activeSlide === slides.length - 1} onClick={() => changeSlide(activeSlide + 1)} type="button" aria-label="Next slide">&#8594;</button>
+            <button className="slide-arrow" disabled={activeSlide === slides.length - 1 || !lessonProgress.completedSlideIndexes.includes(activeSlide)} onClick={() => changeSlide(activeSlide + 1)} type="button" aria-label="Next slide">&#8594;</button>
           </div>
-          {activeSlide === slides.length - 1 && <div className="lesson-actions"><div className="lesson-completion" aria-live="polite">{completionState === "saved" ? <strong>Challenge complete!</strong> : <><button className="button button-dark" disabled={completionState === "saving"} onClick={completeChallenge} type="button">{completionState === "saving" ? "Saving..." : "Mark challenge complete"} <span aria-hidden="true">&#10003;</span></button>{completionState === "error" && <p className="form-error">Sign in to save your progress, then try again.</p>}</>}</div><div className="lesson-next-actions"><Link className="button button-light" href={course.quizPath}>Take the phishing quiz <span aria-hidden="true">&#8594;</span></Link></div></div>}
+          <div className="lesson-actions">
+            <div className="lesson-completion" aria-live="polite">
+              <button className="button button-dark" disabled={savingSlide || lessonProgress.loading || !lessonProgress.ready || (lessonProgress.completedSlideIndexes.includes(activeSlide) && activeSlide === slides.length - 1)} onClick={completeCurrentSlide} type="button">
+                {savingSlide ? "Saving page..." : lessonProgress.completedSlideIndexes.includes(activeSlide) ? activeSlide === slides.length - 1 ? "Lesson pages complete" : "Next page" : "Mark page read & continue"}
+                <span aria-hidden="true">&#8594;</span>
+              </button>
+              {lessonProgress.error && <p className="form-error">{lessonProgress.error}</p>}
+              {!lessonProgress.ready && !lessonProgress.loading && <button className="text-link" onClick={lessonProgress.retry} type="button">Retry progress check</button>}
+              {!lessonProgress.signedIn && !lessonProgress.loading && <p className="lesson-progress-note">Guest progress lasts for this tab session. Sign in to save it.</p>}
+              {lessonProgress.isComplete && <strong>Lesson complete. Practice is unlocked.</strong>}
+            </div>
+            <div className="lesson-next-actions">
+              {lessonProgress.isComplete ? <Link className="button button-light" href={course.quizPath}>Take the phishing quiz <span aria-hidden="true">&#8594;</span></Link> : <span className="locked-assessment"><span aria-hidden="true">&#128274;</span> Complete all pages to unlock the quiz</span>}
+              {lessonProgress.isComplete ? <Link className="button button-primary" href={`/challenges/${course.challengeSlug}`}>Try the challenge <span aria-hidden="true">&#8594;</span></Link> : <span className="locked-assessment"><span aria-hidden="true">&#128274;</span> Complete all pages to unlock the challenge</span>}
+            </div>
+          </div>
         </section>
       </div>
     </main>

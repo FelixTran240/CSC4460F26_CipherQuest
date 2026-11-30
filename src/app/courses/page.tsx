@@ -35,11 +35,11 @@ export default function CoursesPage() {
         <div className="grade-list">
           {gradeTopics.map(([grade, label, topics]) => (
             <section className="grade-section" id={`grade-${grade.toLowerCase()}`} key={grade}>
-              <div className="grade-heading"><span className="grade-badge">{grade}</span><div><p className="section-kicker">Course shell</p><h2>{label}</h2></div><span className="planned-label">Planned</span></div>
+              <div className="grade-heading"><span className="grade-badge">{grade}</span><div><p className="section-kicker">Course shell</p><h2>{label}</h2></div><span className="planned-label">{topics.some((topic) => courseData.some((course) => course.topic === topic)) ? "In progress" : "Planned"}</span></div>
               <div className="topic-grid">
                 {topics.map((topic, index) => {
                   const course = courseData.find((item) => item.topic === topic);
-                  return course ? <CourseCard color={course.color} href={course.lessonPath} index={index} key={topic} topic={topic} /> : <article className="topic-card" key={topic}><span>0{index + 1}</span><h3>{topic}</h3><p>Course topic placeholder</p></article>;
+                  return course ? <CourseCard color={course.color} courseSlug={course.slug} href={course.lessonPath} index={index} key={topic} slideCount={course.slideCount} topic={topic} /> : <article className="topic-card" key={topic}><span>0{index + 1}</span><h3>{topic}</h3><p>Course topic placeholder</p></article>;
                 })}
               </div>
             </section>

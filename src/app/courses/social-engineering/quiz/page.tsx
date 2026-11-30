@@ -2,6 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import CourseworkGate from "@/app/courses/_components/coursework-gate";
+
+export default function SocialEngineeringQuiz() {
+  return <CourseworkGate courseSlug="social-engineering" activityName="the quiz"><SocialEngineeringQuizContent /></CourseworkGate>;
+}
 
 type QuizQuestion = {
   category: string;
@@ -90,7 +95,7 @@ const questions: readonly QuizQuestion[] = [
 
 const passingScore = 7;
 
-export default function SocialEngineeringQuiz() {
+function SocialEngineeringQuizContent() {
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<number[]>([]);
   const [submitted, setSubmitted] = useState(false);
@@ -121,6 +126,7 @@ export default function SocialEngineeringQuiz() {
     } catch {
       setSaveStatus("error");
     }
+
   }
 
   function moveNext() {
