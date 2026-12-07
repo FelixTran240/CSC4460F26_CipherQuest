@@ -216,6 +216,10 @@ export default function LessonPage({ courseSlug, heading, summary, slides, chall
           <p className="section-kicker">{moduleLabel}</p>
           <h1>{heading}</h1>
           <p className="lesson-summary">{summary}</p>
+          <div className="lesson-objective">
+            <p className="section-kicker">Learning objective</p>
+            <p>{course.learningObjective}</p>
+          </div>
           <div className="slide-list">
             {slides.map((item, index) => {
               const unlocked = lessonProgress.isSlideUnlocked(index);

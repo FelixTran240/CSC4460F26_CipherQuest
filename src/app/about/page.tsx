@@ -66,6 +66,9 @@ export default function AboutPage() {
               </li>
             ))}
           </ul>
+          <Link className="text-link alignment-about-link" href="/course-alignments">
+            See course objectives and standards connections <span aria-hidden="true">&#8599;</span>
+          </Link>
         </section>
 
         <section className="about-repository" aria-labelledby="about-repository-title">

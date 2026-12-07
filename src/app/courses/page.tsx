@@ -23,7 +23,10 @@ export default function CoursesPage() {
     <main className="inner-page">
       <header className="inner-header">
         <Link className="brand" href="/"><span className="brand-mark">CQ</span><span>CipherQuest</span></Link>
-        <Link className="text-link" href="/">Back home <span aria-hidden="true">&#8592;</span></Link>
+        <div className="alignment-header-actions">
+          <Link className="text-link" href="/course-alignments">Course alignment <span aria-hidden="true">&#8599;</span></Link>
+          <Link className="text-link" href="/">Back home <span aria-hidden="true">&#8592;</span></Link>
+        </div>
       </header>
       <div className="inner-content courses-content">
         <p className="section-kicker">The course map</p>

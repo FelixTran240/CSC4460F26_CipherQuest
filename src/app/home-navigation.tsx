@@ -56,6 +56,7 @@ export default function HomeNavigation() {
         </Link>
         <div className="nav-links">
           <Link href="/courses">Learning path</Link>
+          <Link href="/course-alignments">Course alignment</Link>
           <Link href="/progress">My progress</Link>
           <Link href="/about">About</Link>
         </div>

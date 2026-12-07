@@ -15,6 +15,7 @@ export const courseData = [
     difficulty: "Starter",
     points: 100,
     description: "Build memorable passphrases and protect each account with a private key.",
+    learningObjective: "Choose a strong, unique passphrase and explain why passwords should stay private.",
   },
   {
     slug: "social-engineering",
@@ -32,6 +33,7 @@ export const courseData = [
     difficulty: "Starter",
     points: 100,
     description: "Spot pressure, impersonation, and phishing clues before you respond.",
+    learningObjective: "Identify common social-engineering warning signs and choose a safe way to verify or report a suspicious request.",
   },
   {
     slug: "multi-factor-authentication",
@@ -49,6 +51,7 @@ export const courseData = [
     difficulty: "Growing",
     points: 150,
     description: "Use a second proof safely and protect sign-in prompts and one-time codes.",
+    learningObjective: "Explain how multi-factor authentication adds a sign-in check and decide how to respond safely to prompts and one-time codes.",
   },
   {
     slug: "networks",
@@ -66,6 +69,7 @@ export const courseData = [
     difficulty: "Growing",
     points: 150,
     description: "Follow how devices, routers, packets, and web addresses work together online.",
+    learningObjective: "Describe how devices, routers, packets, DNS, and HTTPS help information travel, and choose a safer network connection.",
   },
   {
     slug: "encryption",
@@ -83,6 +87,7 @@ export const courseData = [
     difficulty: "Growing",
     points: 150,
     description: "Compare fingerprints and distinguish encryption from hashing.",
+    learningObjective: "Distinguish reversible encryption from one-way hashing and explain how hashes, salts, and integrity checks are used.",
   },
 ] as const;
 

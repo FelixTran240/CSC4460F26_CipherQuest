@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { courseAlignment } from "./course-alignment";
 import { challengeData } from "./challenge-data";
 import { courseData, getCourse } from "./course-data";
 
@@ -11,6 +12,14 @@ describe("course catalog", () => {
       expect(course.slideCount).toBeGreaterThan(0);
       expect(course.activityTitle).toBeTruthy();
       expect(course.points).toBeGreaterThan(0);
+      expect(course.learningObjective.trim().length).toBeGreaterThan(20);
+      expect(courseAlignment[course.slug]).toEqual(
+        expect.objectContaining({
+          cyberOrg: expect.any(String),
+          csta: expect.any(String),
+          rationale: expect.any(String),
+        }),
+      );
     }
   });
 

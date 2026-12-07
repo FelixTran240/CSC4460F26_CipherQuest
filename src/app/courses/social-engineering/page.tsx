@@ -117,6 +117,10 @@ const emailScenarios: Record<string, EmailScenario> = {
           <p className="section-kicker">Grade {course.grade} · Module {course.module}</p>
           <h1>Password<br /><em>signals.</em></h1>
           <p className="lesson-summary">Notice pressure, ask why it matters, and practice reporting suspicious messages so one inbox problem does not become everyone’s problem.</p>
+          <div className="lesson-objective">
+            <p className="section-kicker">Learning objective</p>
+            <p>{course.learningObjective}</p>
+          </div>
           <div className="slide-list">
             {slides.map((item, index) => {
               const unlocked = lessonProgress.isSlideUnlocked(index);

@@ -28,9 +28,11 @@ The report draft is available in
 senior-project structure and separates implemented features from planned work
 so it can be updated as the prototype grows.
 
-The latest lesson-progression and challenge-flow improvements are local and
-have not been pushed or deployed. Their Prisma migration must be applied to
-Supabase before those changes can run against the hosted database.
+The lesson-progression and scenario-challenge features are in the GitHub
+project; Supabase reported the database schema up to date when those changes
+were prepared. New local updates add lesson objectives, a preliminary course
+alignment page, and a Back home link on My Progress. These newest updates have
+not yet been pushed or deployed and do not add a database migration.
 
 ## Project goal
 
@@ -87,6 +89,16 @@ The project's contribution is a working educational prototype that combines:
 - Persistent student progress.
 - A modular foundation for adding more challenges and lessons.
 
+## LLM-assisted development
+
+An LLM was used as a development aid to consolidate project ideas, explore
+feature designs, and help iterate on application code, tests, and project
+documentation. The project author reviewed and adapted suggestions, made the
+final implementation decisions, and validated code changes with the project's
+tests, linting, and production build. LLM assistance supports the development
+process; it does not replace authorship, verification, or educator review of
+the curriculum and standards connections.
+
 ## Current learning experience
 
 The application is organized around several student-facing areas:
@@ -98,7 +110,8 @@ The application is organized around several student-facing areas:
   to implemented lessons.
 - **Lessons** - Presents interactive slide-based material with prompts,
   explanations, scenario choices, and sequential page locks. Students mark a
-  page read to unlock the next one.
+  page read to unlock the next one. Each implemented lesson states a measurable
+  learning objective.
 - **Quizzes** - Provides multiple-choice assessments for implemented lessons,
   including feedback, answer explanations, passing thresholds, and saved
   attempts for signed-in students.
@@ -107,18 +120,22 @@ The application is organized around several student-facing areas:
   with hints, answer checking, and feedback.
 - **Progress** - Displays a signed-in student's completed lesson pages, saved
   quiz attempts, challenge attempts, and course completion percentages.
+  The page header includes a Back home link.
+- **Course alignments** - Explains the learning progression and provides a
+  preliminary crosswalk from the five implemented lessons to CYBER.ORG and
+  CSTA framework themes, with links to the source standards.
 - **Authentication** - Allows students to register, sign in, check their
   current session, and sign out.
 
 The currently implemented content focuses on:
 
-| Topic | Example learning focus |
-| --- | --- |
-| Passwords and passphrases | Building strong, private, and unique passwords |
-| Social engineering | Recognizing pressure, impersonation, and phishing clues |
-| Multi-factor authentication | Using a second proof, handling sign-in prompts, and keeping one-time codes private |
-| Networks and the internet | Understanding packets, routers, DNS, HTTPS, and safer Wi-Fi choices (Grade 6) |
-| Intro to encryption | Understanding encryption, hashing, salts, collisions, and integrity checks through the Hash Hunt game (Grade 7) |
+| Grade and topic | Example learning focus | Lesson objective |
+| --- | --- | --- |
+| 2 · Passwords and passphrases | Building strong, private, and unique passwords | Choose a strong, unique passphrase and explain why passwords should stay private. |
+| 4 · Social engineering | Recognizing pressure, impersonation, and phishing clues | Identify common social-engineering warning signs and choose a safe way to verify or report a suspicious request. |
+| 5 · Multi-factor authentication | Using a second proof, handling sign-in prompts, and keeping one-time codes private | Explain how multi-factor authentication adds a sign-in check and decide how to respond safely to prompts and one-time codes. |
+| 6 · Networks and the internet | Understanding packets, routers, DNS, HTTPS, and safer Wi-Fi choices | Describe how devices, routers, packets, DNS, and HTTPS help information travel, and choose a safer network connection. |
+| 7 · Intro to encryption | Understanding encryption, hashing, salts, collisions, and integrity checks through Hash Hunt | Distinguish reversible encryption from one-way hashing and explain how hashes, salts, and integrity checks are used. |
 
 The prototype currently focuses on five connected learning modules. Network
 Journeys introduces how devices exchange information, how packets and routers
@@ -391,6 +408,7 @@ younger students while still presenting serious cybersecurity topics.
 │   │   ├── api/                      # Authentication, challenge, and progress APIs
 │   │   ├── courses/                  # Course map, lessons, and quizzes
 │   │   ├── challenges/               # Challenge board and scenario activities
+│   │   ├── course-alignments/        # Lesson objectives and standards crosswalk
 │   │   ├── progress/                 # Student progress page
 │   │   ├── login/                    # Registration and sign-in interface
 │   │   ├── about/                    # Project/about page
@@ -401,7 +419,8 @@ younger students while still presenting serious cybersecurity topics.
 │   └── lib/
 │       ├── auth.ts                   # Password and session helpers
 │       ├── challenge-data.ts         # Challenge catalog derived from courses
-│       ├── course-data.ts            # Source-of-truth course catalog
+│       ├── course-data.ts            # Course catalog and learning objectives
+│       ├── course-alignment.ts       # Framework themes and course rationales
 │       ├── quiz-validation.ts        # Quiz validation and passing thresholds
 │       ├── course-data.test.ts       # Course/challenge consistency tests
 │       ├── quiz-validation.test.ts   # Quiz input and passing-rule tests
@@ -437,8 +456,10 @@ content-management workflow.
 
 Prisma manages a PostgreSQL database using the schema in
 `prisma/schema.prisma`. The local schema includes lesson and challenge attempt
-progress models whose migration has not yet been applied to the hosted
-Supabase database.
+progress models. The migration for these models was reported as applied when
+the lesson progression and challenge features were prepared for GitHub. The
+new local course-alignment and lesson-objective changes do not modify the
+database schema.
 
 | Model | Purpose | Important fields and relationships |
 | --- | --- | --- |
@@ -592,6 +613,9 @@ technical reports, books, and other sources used in the background and
 educational evaluation chapters.
 
 - [Computer Science Teachers Association K-12 Computer Science Standards](https://csteachers.org/pk12standards/)
+- [CYBER.ORG K-12 Cybersecurity and AI Learning Standards](https://cyber.org/sites/default/files/2026-09/v2.0%20K-12%20Cybersecurity%20and%20AI%20Learning%20Standards.pdf)
+- [CYBER.ORG Cybersecurity Basics](https://cyber.org/cybersecurity-basics)
+- [U.S. Cyber Education Standards comparison tool](https://www.uscyberstandards.org/)
 - [Next.js documentation](https://nextjs.org/docs)
 - [React documentation](https://react.dev/)
 - [TypeScript documentation](https://www.typescriptlang.org/docs/)
