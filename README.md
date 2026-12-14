@@ -29,10 +29,11 @@ senior-project structure and separates implemented features from planned work
 so it can be updated as the prototype grows.
 
 The lesson-progression and scenario-challenge features are in the GitHub
-project; Supabase reported the database schema up to date when those changes
-were prepared. New local updates add lesson objectives, a preliminary course
-alignment page, and a Back home link on My Progress. These newest updates have
-not yet been pushed or deployed and do not add a database migration.
+project. Current local work adds student dashboard recommendations,
+accessibility improvements, privacy information and account deletion, and
+server-side flag configuration with rate limiting. These changes have not
+been pushed or deployed. A PostgreSQL migration adds the flag rate-limit
+table; it has not been applied to any database.
 
 ## Project goal
 
@@ -117,15 +118,23 @@ The application is organized around several student-facing areas:
   attempts for signed-in students.
 - **Challenges** - Presents a quest board with challenge categories,
   difficulty levels, and point values, plus five dedicated scenario activities
-  with hints, answer checking, and feedback.
+  with hints, multiple-choice and flag submissions, server-side answer checks,
+  and feedback. Flag values are not included in the challenge-loading response.
 - **Progress** - Displays a signed-in student's completed lesson pages, saved
   quiz attempts, challenge attempts, and course completion percentages.
-  The page header includes a Back home link.
+  It recommends a next lesson, quiz, or challenge; surfaces topics to revisit;
+  and provides account deletion controls.
+- **Accessibility and privacy** - Adds visible keyboard focus, reduced-motion
+  support, screen-reader feedback for quizzes, a public privacy summary, and
+  account deletion requiring password and explicit confirmation.
+- **Flag safety** - Keeps challenge flag values in server-only environment
+  variables and limits attempts using keyed identity hashes and short-lived
+  database counters.
 - **Course alignments** - Explains the learning progression and provides a
   preliminary crosswalk from the five implemented lessons to CYBER.ORG and
   CSTA framework themes, with links to the source standards.
 - **Authentication** - Allows students to register, sign in, check their
-  current session, and sign out.
+  current session, sign out, and request permanent account deletion.
 
 The currently implemented content focuses on:
 
@@ -175,8 +184,12 @@ Lesson pages unlock sequentially within each course. Quiz and challenge pages
 remain locked until the course's lesson pages are complete; the five courses
 themselves remain accessible. Signed-in students save lesson progress in the
 database, while guests keep progress in `sessionStorage` for the current tab
-session only. Scenario challenge answers are checked on the server. The
-challenge activities use multiple-choice scenarios, not free-form CTF flags.
+session only. Challenge flag values are checked on the server and are not sent
+to the browser. Multiple-choice challenge answers are also evaluated on the
+server. Lesson quizzes are practice assessments: although the API scores
+submitted selections against server-side answer keys, it cannot prove that the
+selections came from the intended student interaction, so saved results are
+not suitable for competitive scoring.
 
 ## Requirements and implementation status
 
@@ -190,12 +203,13 @@ complete.
 | Student login/account page | **Implemented** | Registration, login, session check, and sign out |
 | Challenge selection page | **Implemented** | Quest board lists challenge topics, difficulty, and points |
 | Individual challenge pages | **Implemented** | Five safe, scenario-based activities include answer submission and feedback |
-| Flag submission interface | **Planned** | Current challenge activities use multiple-choice answers; add explicit flag validation |
-| Student progress/score page | **Implemented for current modules** | Lesson pages, quiz attempts, challenge attempts, and course completion are shown |
+| Flag submission interface | **Implemented for the prototype** | Server-side flag checks use private environment variables and rate-limited submissions |
+| Student progress/score page | **Implemented for current modules** | Shows completed challenges, lesson progress, next step, quiz/challenge history, and topics to revisit |
+| Student account controls | **Implemented for the prototype** | Privacy summary and password-confirmed account deletion |
 | Educational purpose information | **Implemented** | About page and project documentation explain the learning purpose |
 | Age-appropriate content | **Partially implemented** | Grade map and five topic modules exist; full K-12 content remains future work |
 | Progressive difficulty | **Partially implemented** | Challenges have difficulty labels; more levels and validation are needed |
-| Immediate feedback | **Implemented for current activities** | Scenario challenges and quizzes show explanations; future flag feedback remains planned |
+| Immediate feedback | **Implemented for current activities** | Scenario challenges, quizzes, and flag submissions show feedback |
 | Hints and educational explanations | **Implemented for current modules** | Scenario challenges provide optional hints and answer explanations |
 | Modular challenge design | **Implemented in prototype structure** | Challenge and course catalogs are centralized in `src/lib/` |
 | Reliable progress after logout | **Implemented for signed-in students** | Lesson, quiz, and challenge records are tied to student accounts |
@@ -216,8 +230,9 @@ student workflow:
 6. A signed-in student receives saved completion and score information.
 7. The student returns to the progress page to review completed work.
 
-The planned free-form CTF workflow adds a flag submission step; the current
-challenge activities instead use server-validated multiple-choice answers.
+Challenge activities support server-validated multiple-choice and flag
+submissions. Lesson quizzes remain practice assessments: submitted selections
+can be forged, so quiz results must not be used for competitive evaluation.
 
 ## Non-functional requirements
 
@@ -227,7 +242,8 @@ The prototype is being developed against these non-functional requirements:
   to understand the navigation, instructions, and next action without
   extensive outside help.
 - **Accessibility:** The interface should use readable text, visible focus
-  states, semantic controls, clear labels, and responsive layouts.
+  states, semantic controls, clear labels, keyboard navigation, screen-reader
+  feedback, reduced-motion support, and responsive layouts.
 - **Privacy:** Collect only information required for account and progress
   functionality. Do not use real student information during development.
 - **Security:** Never store plain-text passwords. Protect sessions with
@@ -470,6 +486,7 @@ database schema.
 | `LessonProgress` | Stores a completed lesson page | Student, course slug, page index, completion time; unique per student/course/page |
 | `QuizAttempt` | Stores a submitted quiz result | Student, course slug, score, selected answers, pass state, submission time |
 | `ChallengeAttempt` | Stores a submitted scenario answer | Student, challenge, selected choice, correctness, hint use, submission time |
+| `FlagRateLimit` | Stores short-lived flag-submission counters | HMAC-keyed identity, challenge slug, fixed-window start, attempt count; no raw IP or submitted flag |
 
 The relationships are designed around the student journey:
 
@@ -501,16 +518,18 @@ The application uses Next.js route handlers under `src/app/api`:
 | `/api/auth/register` | `POST` | Validates registration details, creates a student, and starts a session |
 | `/api/auth/login` | `POST` | Verifies credentials and starts a session |
 | `/api/auth/session` | `GET`, `DELETE` | Reads the current student or destroys the current session |
+| `/api/auth/account` | `DELETE` | Deletes the authenticated student's account after same-origin, password, and confirmation checks |
 | `/api/challenges` | `GET` | Reads challenge records from the database |
-| `/api/challenges/[slug]` | `GET`, `POST` | Reads a scenario and validates/saves a submitted answer |
+| `/api/challenges/[slug]` | `GET`, `POST` | Reads a scenario and evaluates/saves multiple-choice answers or privately configured flags |
 | `/api/lesson-progress` | `GET`, `POST` | Reads and records sequential lesson-page progress |
 | `/api/progress` | `GET` | Reads saved quiz, challenge, and challenge-attempt history |
 | `/api/course-progress` | `GET` | Calculates course completion from completed lesson pages |
-| `/api/quiz-attempts` | `POST` | Scores submitted answers on the server and saves the attempt; passing attempts update challenge progress |
+| `/api/quiz-attempts` | `POST` | Scores submitted selections with the server-side answer key and saves the practice attempt; passing attempts update challenge progress |
 
 Lesson quizzes submit selected answer indexes to `/api/quiz-attempts`. The
-route checks that the lesson is complete, validates answers against its
-server-owned answer key, calculates the score, and saves the attempt.
+route checks lesson completion and scores those selections with its
+server-side answer key. Since a caller can forge the submitted selections,
+treat these assessments as practice only, not as secure competitive results.
 Passing thresholds are 75% for most courses and 80% for Social Engineering.
 
 ## Getting started
@@ -535,18 +554,27 @@ for `DIRECT_URL`. URL-encode special characters in the database password.
 
 Do not commit `.env` files or real student data. Keep both database URLs
 server-side; do not expose them as `NEXT_PUBLIC_` variables.
+Before testing flags locally, replace each `CIPHERQUEST_FLAG_*` placeholder
+with a private value matching `CQ{lowercase_words}` and set
+`FLAG_RATE_LIMIT_SECRET` to at least 32 random characters. For example, generate
+a secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
+Keep all flag values and the rate-limit secret server-side; never use
+`NEXT_PUBLIC_` variables for them. The rate limiter reads `x-real-ip` or the
+first `x-forwarded-for` address, so production proxy headers must be trusted
+and sanitized by the hosting platform.
 Existing local SQLite data is not copied to Supabase automatically; the old
 SQLite migration history is retained separately in `prisma/migrations-sqlite/`.
 
-Generate the Prisma client and apply the versioned migrations:
+Generate the Prisma client and apply versioned migrations only to the intended
+development database:
 
 ```bash
 npm run db:setup
 ```
 
-`db:setup` runs `prisma generate` and `prisma migrate deploy`. It is safe to
-run again after the database has already been created; Prisma applies only
-migrations that have not been applied. Prisma migrations use `DIRECT_URL`;
+`db:setup` runs `prisma generate` and `prisma migrate deploy`. It applies
+migrations that have not been applied, including the flag rate-limit table.
+Do not run it against production for this work. Prisma migrations use `DIRECT_URL`;
 application queries use `DATABASE_URL`. For active schema development, use
 `npx prisma migrate dev --name describe-your-change`, then run
 `npm run db:generate` if needed.

@@ -76,10 +76,13 @@ export default function CourseAlignmentsPage() {
         <aside className="alignment-note">
           <strong>Working crosswalk:</strong> These are preliminary connections
           between the implemented lesson content and broad framework themes.
-          They are not a formal standards review, certification, or claim that
-          CipherQuest covers every requirement in any framework. Educators
-          should review the linked standards and local curriculum before using
-          these lessons for course credit.
+          The grade explanations describe CipherQuest’s intended instructional
+          targets, and the page correlations point to the lesson content that
+          supports each connection. They are not official grade assignments, a
+          formal standards review, certification, or a claim that CipherQuest
+          covers every requirement in any framework. Educators should review
+          the linked standards and local curriculum before using these lessons
+          for course credit.
         </aside>
 
         <section className="alignment-courses" aria-labelledby="alignment-courses-title">
@@ -108,12 +111,20 @@ export default function CourseAlignmentsPage() {
                       <p>{course.learningObjective}</p>
                     </div>
                     <div>
+                      <h4>Why this target grade</h4>
+                      <p>{alignment.gradeRationale}</p>
+                    </div>
+                    <div>
                       <h4>CYBER.ORG themes</h4>
                       <p>{alignment.cyberOrg}</p>
                     </div>
                     <div>
                       <h4>CSTA themes</h4>
                       <p>{alignment.csta}</p>
+                    </div>
+                    <div>
+                      <h4>Page-by-page correlation</h4>
+                      <p>{alignment.pageCorrelation}</p>
                     </div>
                     <div>
                       <h4>How the lesson supports it</h4>

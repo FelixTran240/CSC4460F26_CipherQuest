@@ -171,11 +171,12 @@ function NetworksQuizContent() {
               <span style={{ width: `${((currentQuestion + 1) / questions.length) * 100}%` }} />
             </div>
             <p className="quiz-category">{question.category}</p>
-            <h2 id="question-title">{question.prompt}</h2>
+            <h2 id="question-title" aria-live="polite" aria-atomic="true">{question.prompt}</h2>
             <div className="quiz-choices">
               {question.choices.map((choice, index) => (
                 <button
                   className={`quiz-choice ${selectedAnswer === index ? "selected" : ""}`}
+                  aria-pressed={selectedAnswer === index}
                   key={choice}
                   onClick={() => selectAnswer(index)}
                   type="button"

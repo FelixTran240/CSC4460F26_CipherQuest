@@ -103,3 +103,14 @@ model ChallengeAttempt {
 
   @@index([studentId, challengeId, createdAt])
 }
+
+model FlagRateLimit {
+  id            String   @id @default(cuid())
+  bucketKey     String
+  challengeSlug String
+  windowStart   DateTime
+  attempts      Int      @default(0)
+
+  @@unique([bucketKey, challengeSlug, windowStart])
+  @@index([windowStart])
+}

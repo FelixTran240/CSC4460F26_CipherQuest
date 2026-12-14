@@ -162,9 +162,9 @@ function SocialEngineeringQuizContent() {
           <div className="quiz-progress"><span>Question {currentQuestion + 1} of {questions.length}</span><span>{answers.filter((answer) => answer !== undefined).length} answered</span></div>
           <div className="quiz-progress-bar"><span style={{ width: `${((currentQuestion + 1) / questions.length) * 100}%` }} /></div>
           <p className="quiz-category">{question.category}</p>
-          <h2 id="question-title">What is the safest response?</h2>
+          <h2 id="question-title" aria-live="polite" aria-atomic="true">What is the safest response?</h2>
           <div className="quiz-email"><div className="email-meta"><span>INBOX / REVIEW CAREFULLY</span><span aria-hidden="true">&#9993;</span></div><p><strong>From:</strong> {question.sender}</p><p><strong>Subject:</strong> {question.subject}</p><p className="email-body">{question.message}</p></div>
-          <div className="quiz-choices">{question.choices.map((choice, index) => <button className={`quiz-choice ${selectedAnswer === index ? "selected" : ""}`} key={choice} onClick={() => selectAnswer(index)} type="button"><span className="choice-letter">{String.fromCharCode(65 + index)}</span><span>{choice}</span></button>)}</div>
+          <div className="quiz-choices">{question.choices.map((choice, index) => <button aria-pressed={selectedAnswer === index} className={`quiz-choice ${selectedAnswer === index ? "selected" : ""}`} key={choice} onClick={() => selectAnswer(index)} type="button"><span className="choice-letter">{String.fromCharCode(65 + index)}</span><span>{choice}</span></button>)}</div>
           <button className="button button-dark quiz-next" disabled={selectedAnswer === undefined} onClick={moveNext} type="button">{currentQuestion === questions.length - 1 ? "Submit answers" : "Next question"}<span aria-hidden="true">&#8594;</span></button>
         </section> : <section className={`quiz-result ${score >= passingScore ? "passed" : "needs-review"}`} aria-live="polite">
           <p className="section-kicker">Assessment complete</p>

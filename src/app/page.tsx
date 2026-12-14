@@ -54,7 +54,7 @@ export default function Home() {
       </section>
 
       <section className="final-cta"><p className="section-kicker">No experience needed</p><h2>Ready to find your<br /><em>first flag?</em></h2><Link className="button button-dark" href="/challenges">Start a quest <span aria-hidden="true">-&gt;</span></Link></section>
-      <footer className="site-footer"><Link className="brand" href="/"><span className="brand-mark">CQ</span><span>CipherQuest</span></Link><span>Learn brave. Stay curious. Stay safe.</span><span>CSC4460 Senior Project · 2026</span></footer>
+      <footer className="site-footer"><Link className="brand" href="/"><span className="brand-mark">CQ</span><span>CipherQuest</span></Link><span>Learn brave. Stay curious. Stay safe.</span><Link className="privacy-link" href="/privacy">Privacy</Link><span>CSC4460 Senior Project · 2026</span></footer>
     </main>
   );
 }
